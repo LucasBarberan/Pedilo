@@ -12,7 +12,7 @@ import BlockingLoader from "@/components/blocking-loader";
 import { fixImageUrl } from "@/lib/img";
 import type { Category } from "@/lib/categories";
 import type { Product } from "@/lib/api/products";
-import { fetchProductsByCategory, fetchProductsBySubcategory } from "@/lib/api/products";
+import { fetchProductsByCategory } from "@/lib/api/products";
 import { isWholesaleMode } from "@/lib/storeMode";
 import PromoBanner from "./promo-banner";
 import { useRuntime } from "@/components/runtime-provider";
@@ -23,14 +23,6 @@ type CategoryPageProps = {
   initialProducts: Product[];
   apiBase: string | null;
 };
-
-// Overlay local para no romper tipos si Product no define subcategory/subcategoryId
-type ProductWithMaybeSub = Product & {
-  subcategory?: { id?: number; name?: string; description?: string | null } | null;
-  subcategoryId?: number | null;
-};
-
-type SubcategoryDTO = { id: number; name: string; description?: string | null; categoryId?: number };
 
 const fmtPrice = (n?: number | string | null) => {
   if (n === null || n === undefined) return "-";
@@ -47,11 +39,11 @@ export default function CategoryPageClient({
   const router = useRouter();
   const runtime = useRuntime();
 
-  const [products, setProducts] = useState<ProductWithMaybeSub[]>(initialProducts as ProductWithMaybeSub[]);
+  const [products, setProducts] = useState<Product[]>(initialProducts);
   const [loading, setLoading] = useState(initialProducts.length === 0 && !!category && !!apiBase);
 
   useEffect(() => {
-    setProducts(initialProducts as ProductWithMaybeSub[]);
+    setProducts(initialProducts);
   }, [initialProducts]);
 
   useEffect(() => {
@@ -64,64 +56,11 @@ export default function CategoryPageClient({
     (async () => {
       setLoading(true);
       try {
-        // 1) Traer productos por categoría (incluye subcategory si tu back lo manda)
         const data = await fetchProductsByCategory(category!.id, {
           baseUrl: apiBase ?? undefined,
           signal: controller.signal,
         });
-
-        if (cancelled) return;
-
-        let finalProducts = data as ProductWithMaybeSub[];
-
-        // 2) Fallback: si no hay productos o no traen subcategoría, intentamos por /subcategories
-        const lacksSubInfo =
-          finalProducts.length > 0 &&
-          !finalProducts.some((p) => p?.subcategory?.id != null || p?.subcategoryId != null);
-
-        if ((finalProducts.length === 0 || lacksSubInfo) && apiBase && category?.id) {
-          try {
-            const subUrl = new URL(`${apiBase.replace(/\/$/, "")}/subcategories`);
-            subUrl.searchParams.set("categoryId", String(category.id));
-            const subRes = await fetch(subUrl, { signal: controller.signal });
-            if (subRes.ok) {
-              const subJson = await subRes.json();
-              const subs: SubcategoryDTO[] = Array.isArray(subJson?.data) ? subJson.data : Array.isArray(subJson) ? subJson : [];
-              // Si hay subcategorías, traemos productos por cada una
-              if (subs.length > 0) {
-                const perSub = await Promise.all(
-                  subs.map(async (sc) => {
-                    const prods = await fetchProductsBySubcategory(sc.id, {
-                      baseUrl: apiBase,
-                      signal: controller.signal,
-                    });
-
-                    const ensuredCategoryId = (sc.categoryId != null ? sc.categoryId : Number(category?.id)) || undefined;
-
-                    return (prods as ProductWithMaybeSub[]).map((p) => ({
-                      ...p,
-                      subcategory: p.subcategory ?? {
-                        id: sc.id,
-                        name: sc.name,
-                        categoryId: ensuredCategoryId as number,
-                        description: sc.description ?? null,
-                      },
-                      subcategoryId: p.subcategoryId ?? sc.id,
-                    }));
-                  })
-                );
-                finalProducts = perSub.flat();
-
-                // si aún así no vino nada, mantenemos lo que teníamos (data)
-                if (finalProducts.length === 0) finalProducts = data as ProductWithMaybeSub[];
-              }
-            }
-          } catch {
-            // ignoramos el error del fallback; nos quedamos con data
-          }
-        }
-
-        setProducts(finalProducts);
+        if (!cancelled) setProducts(data);
       } catch {
         if (!cancelled) {
           setProducts([]);
@@ -153,34 +92,21 @@ export default function CategoryPageClient({
     // de wholesale, stock:0 suele significar "no trackeado", no "agotado").
     const list = isWholesaleMode(runtime) ? products.filter((p) => (p.stock ?? 1) > 0) : products;
 
-    const anySub = list.some((p) => p?.subcategory?.id != null || p?.subcategoryId != null);
-    if (!anySub) {
-      return [
-        {
-          key: "no-subcat",
-          header: null as null | { title: string; description?: string | null },
-          items: list,
-        },
-      ];
+    if (!list.some((p) => p.subcategoryId !== null)) {
+      return [{ key: "no-subcat" as string | number, header: null as null | { title: string }, items: list }];
     }
 
-    type G = {
-      key: string | number;
-      header: { title: string; description?: string | null };
-      items: ProductWithMaybeSub[];
-    };
+    // El producto trae el id de su subcategoría; el nombre sale de la lista de categorías.
+    const subcategoryName = new Map((category?.subcategories ?? []).map((s) => [s.id, s.name]));
+    type G = { key: string | number; header: { title: string }; items: Product[] };
     const map = new Map<string | number, G>();
 
     for (const p of list) {
-      const sid = (p.subcategory?.id ?? p.subcategoryId) as number | undefined;
-      const sname = p.subcategory?.name ?? "Subcategoría";
-      const sdesc = p.subcategory?.description ?? null;
-      const key = sid ?? -1;
-
+      const key = p.subcategoryId ?? -1;
       if (!map.has(key)) {
         map.set(key, {
           key,
-          header: key === -1 ? { title: "Otros", description: undefined } : { title: String(sname), description: sdesc ?? undefined },
+          header: { title: key === -1 ? "Otros" : subcategoryName.get(key) ?? "Subcategoría" },
           items: [],
         });
       }
@@ -191,7 +117,7 @@ export default function CategoryPageClient({
     return Array.from(map.values()).sort((a, b) =>
       String(a.header.title).localeCompare(String(b.header.title), "es")
     );
-  }, [products, runtime]);
+  }, [products, runtime, category]);
 
   const handleCartClick = () => router.push("/carrito");
 
@@ -221,18 +147,13 @@ export default function CategoryPageClient({
                   <h3 className="text-base font-extrabold uppercase">
                     {group.header.title}
                   </h3>
-                  {group.header.description && (
-                    <p className="text-sm text-muted-foreground">
-                      {group.header.description}
-                    </p>
-                  )}
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {group.items.map((p) => {
-                  const showPromo = !!p.promoLabel && p.basePrice != null && p.price != null && p.price !== p.basePrice;
-                  const unit = typeof p.price === "number" ? p.price : undefined;
+                  // `originalPrice` solo viene cuando hay descuento.
+                  const showPromo = p.originalPrice !== null;
                   const targetUrl = `/producto/${p.id}`;
                   return (
                     <div
@@ -254,8 +175,8 @@ export default function CategoryPageClient({
                           adicionales "a ciegas" acá. */}
                       <div className="relative h-24 w-32 rounded-lg overflow-hidden flex-shrink-0">
                         <Image
-                          src={fixImageUrl((p as any).imageUrl) || "/placeholder.svg"}
-                          alt={String((p as any).name)}
+                          src={fixImageUrl(p.imageUrl ?? undefined) || "/placeholder.svg"}
+                          alt={p.name}
                           fill
                           className="object-cover"
                           unoptimized
@@ -269,24 +190,24 @@ export default function CategoryPageClient({
 
                       <div className="flex-1 min-w-0">
                         <div className="font-extrabold uppercase text-sm sm:text-base break-words">
-                          {(p as any).name}
+                          {p.name}
                         </div>
                         <div className="text-sm text-muted-foreground line-clamp-2">
-                          {(p as any).description || ""}
+                          {p.description ?? ""}
                         </div>
 
                         <div className="mt-2 flex items-baseline gap-2">
                           {showPromo && (
                             <span data-testid="price-original" className="text-sm text-muted-foreground line-through">
-                              {fmtPrice(p.basePrice)}
+                              {fmtPrice(p.originalPrice)}
                             </span>
                           )}
                           <span data-testid="price-final" className="text-lg font-extrabold text-[var(--brand-color)]">
-                            {fmtPrice(unit)}
+                            {fmtPrice(p.price)}
                           </span>
                         </div>
 
-                        {isWholesaleMode(runtime) && p.stock !== undefined && (
+                        {isWholesaleMode(runtime) && p.stock !== null && (
                           <div className="mt-1 text-xs font-medium text-muted-foreground">
                             Stock: {p.stock}
                           </div>

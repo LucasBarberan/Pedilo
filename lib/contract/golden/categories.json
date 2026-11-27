@@ -1,0 +1,32 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": 10,
+      "name": "Categoría 1",
+      "isDefault": false,
+      "sortOrder": 1,
+      "isComboCategory": false,
+      "systemRole": null,
+      "subcategories": [
+        {
+          "id": 20,
+          "name": "Subcategoría 1"
+        },
+        {
+          "id": 21,
+          "name": "Subcategoría 2"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Categoría 2",
+      "isDefault": false,
+      "sortOrder": 2,
+      "isComboCategory": false,
+      "systemRole": "DRINKS",
+      "subcategories": []
+    }
+  ]
+}

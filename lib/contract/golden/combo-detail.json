@@ -1,0 +1,115 @@
+{
+  "success": true,
+  "data": {
+    "id": 301,
+    "name": "Combo 1",
+    "description": null,
+    "imageUrl": null,
+    "categoryId": 12,
+    "subcategoryId": null,
+    "price": 4500,
+    "originalPrice": 5000,
+    "promoLabel": "-10%",
+    "items": [
+      {
+        "id": 1,
+        "productId": 105,
+        "name": "Producto configurable",
+        "imageUrl": null,
+        "quantity": 2,
+        "isMain": true
+      }
+    ],
+    "categoryInclusions": [
+      {
+        "id": 2,
+        "name": "Elegí una",
+        "categoryId": 11,
+        "subcategoryId": null,
+        "minChoices": 1,
+        "maxChoices": 1,
+        "pricingMode": "INCLUDED_FREE",
+        "percentOff": null,
+        "amountOff": null,
+        "fixedPrice": null,
+        "priceCap": null,
+        "surchargeIfAboveCap": false
+      }
+    ],
+    "optionOverrides": [],
+    "slots": [
+      {
+        "comboItemId": 1,
+        "slotIndex": 0,
+        "slotOrder": 0,
+        "productId": 105,
+        "productName": "Producto configurable",
+        "modifierGroups": [
+          {
+            "id": 2,
+            "name": "Extras",
+            "isRequired": false,
+            "minSelections": 0,
+            "maxSelections": 3,
+            "allowsQuantity": true,
+            "includedFreeCount": 1,
+            "options": [
+              {
+                "id": 21,
+                "name": "Extra 1",
+                "priceExtra": 200,
+                "isDefault": false,
+                "maxQuantity": 2,
+                "promoLabel": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "comboItemId": 1,
+        "slotIndex": 1,
+        "slotOrder": 0,
+        "productId": 105,
+        "productName": "Producto configurable",
+        "modifierGroups": [
+          {
+            "id": 2,
+            "name": "Extras",
+            "isRequired": false,
+            "minSelections": 0,
+            "maxSelections": 3,
+            "allowsQuantity": true,
+            "includedFreeCount": 1,
+            "options": [
+              {
+                "id": 21,
+                "name": "Extra 1",
+                "priceExtra": 200,
+                "isDefault": false,
+                "maxQuantity": 2,
+                "promoLabel": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "activePromoLabels": [
+      "Promo del día"
+    ],
+    "inclusionProducts": {
+      "2": [
+        {
+          "id": 111,
+          "name": "Producto 4",
+          "imageUrl": null,
+          "subcategoryId": null,
+          "price": 500,
+          "originalPrice": null,
+          "promoLabel": null
+        }
+      ]
+    }
+  }
+}

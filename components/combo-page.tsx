@@ -14,8 +14,7 @@ import { useOnlineConfig } from "@/lib/hooks/useOnlineConfig";
 import { useBusinessStatusSmart } from "@/lib/hooks/useBusinessStatus";
 import { fixImageUrl } from "@/lib/img";
 import BlockingLoader from "@/components/blocking-loader";
-import { isAllowedForDelivery } from "@/lib/channel";
-import type { Combo as ApiCombo, ComboCategoryInclusion as CategoryInclusion, ComboSlotExpanded, SlotSelection } from "@/lib/api/combos";
+import type { ComboChoice, ComboDetail as ApiCombo, ComboCategoryInclusion as CategoryInclusion, ComboSlotExpanded, SlotSelection } from "@/lib/api/combos";
 import type { Product as ApiProduct, ModifierGroup, ModifierGroupOption } from "@/lib/api/products";
 import { quoteComboSlots, buildPromoLabel, type QuoteComboSlotInput, type QuoteComboInclusionInput } from "@/lib/pricing";
 import { completeComboSlots } from "@/lib/orderLines";
@@ -27,7 +26,7 @@ const MAX_NOTES = 50;
 type ComboDetailPageProps = {
   combo: ApiCombo;
   mainProduct: ApiProduct | null;
-  inclusionProducts: Record<string, ApiProduct[]>;
+  inclusionProducts: Record<string, ComboChoice[]>;
 };
 
 // ===== Helpers =====
@@ -58,7 +57,7 @@ const capitalizeFirst = (value: string) => {
 
 function buildEmptySlotSelection(slot: ComboSlotExpanded, overrideByOptionId?: Map<number, { isEnabled: boolean }>): SlotSelection {
   const selectedByGroup = new Map<number, Map<number, number>>();
-  for (const group of slot.product.modifierGroups) {
+  for (const group of slot.modifierGroups) {
     const visibleOptions = group.options.filter(
       (o) => overrideByOptionId?.get(o.id)?.isEnabled !== false
     );
@@ -80,7 +79,7 @@ function buildEmptySlotSelection(slot: ComboSlotExpanded, overrideByOptionId?: M
 
 function validateSlotSelection(slot: ComboSlotExpanded, sel: SlotSelection): number[] {
   const errors: number[] = [];
-  for (const group of slot.product.modifierGroups) {
+  for (const group of slot.modifierGroups) {
     if (!group.isRequired) continue;
     const chosen = sel.selectedByGroup.get(group.id);
     const count = chosen ? Array.from(chosen.values()).filter((q) => q > 0).length : 0;
@@ -116,7 +115,7 @@ function buildDefaultSelection(groups: ModifierGroup[]): Map<number, Map<number,
 }
 
 // Reparte includedFreeCount entre las opciones seleccionadas de un grupo: las de menor
-// precio_extra consumen el cupo gratis primero (empate por sortOrder), igual que
+// priceExtra consumen el cupo gratis primero (empate por el orden del servidor), igual que
 // buildComboOptionSnapshotsWithFreeCount en el Backend. Devuelve unidades gratis por optionId.
 function computeFreeUnitsByOption(
   group: ModifierGroup,
@@ -127,7 +126,7 @@ function computeFreeUnitsByOption(
   if (freeCount <= 0) return freeUnitsByOptionId;
 
   const selected = group.options
-    .map((o) => ({ id: o.id, qty: qtyMap.get(o.id) ?? 0, precioExtra: toNum(o.precio_extra), sortOrder: o.sortOrder ?? 0 }))
+    .map((o, index) => ({ id: o.id, qty: qtyMap.get(o.id) ?? 0, precioExtra: o.priceExtra, sortOrder: index }))
     .filter((o) => o.qty > 0)
     .sort((a, b) => a.precioExtra - b.precioExtra || a.sortOrder - b.sortOrder);
 
@@ -198,18 +197,16 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   // Overrides específicos del combo: pueden ocultar una opción o reemplazar su extra.
   const modifierOverrideByOptionId = useMemo(() => {
     return new Map(
-      (combo?.modifierOverrides ?? []).map((ov) => [Number(ov.modifierOptionId), ov])
+      (combo?.optionOverrides ?? []).map((ov) => [Number(ov.modifierOptionId), ov])
     );
-  }, [combo?.modifierOverrides]);
+  }, [combo?.optionOverrides]);
 
-  // Reglas de includedFreeCount del ítem principal: viajan en combo.slots[] (mismo dato que
-  // usa el stepper de slots), aunque este formulario "simple" no use el stepper — se busca
-  // el slot cuyo comboItemId coincide con el ComboItem principal (isMain).
-  const mainItemModifierGroupRules = useMemo(() => {
-    const mainItemId = combo?.items?.find((i) => i.isMain)?.id;
-    if (mainItemId == null) return [];
-    const mainSlot = (combo?.slots ?? []).find((s) => Number(s.comboItemId) === Number(mainItemId));
-    return mainSlot?.modifierGroupRules ?? [];
+  // Unidades incluidas sin cargo del ítem principal DENTRO del combo (no las del producto suelto): vienen en los grupos de su lugar
+  // (combo.slots[], mismo dato que usa el stepper), aunque este formulario "simple" no use el stepper.
+  const mainItemFreeByGroup = useMemo(() => {
+    const mainItemId = combo?.items.find((i) => i.isMain)?.id;
+    const mainSlot = combo?.slots.find((s) => s.comboItemId === mainItemId);
+    return new Map((mainSlot?.modifierGroups ?? []).map((g) => [g.id, g.includedFreeCount]));
   }, [combo?.items, combo?.slots]);
 
   // Grupos de modificadores del producto principal (N genéricos), respetando los
@@ -226,7 +223,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
           .map((o) => {
             const override = modifierOverrideByOptionId.get(o.id);
             return override?.extraOverride != null
-              ? { ...o, precio_extra: override.extraOverride }
+              ? { ...o, priceExtra: override.extraOverride }
               : o;
           }),
       }))
@@ -306,7 +303,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   // modificadores en todo el combo, se usa la forma original (mainProduct + inclusiones inline),
   // no el stepper — el stepper es para cuando hay más de un ítem a configurar.
   const slots: ComboSlotExpanded[] = (combo?.slots ?? []).filter(
-    (s) => (s.product?.modifierGroups?.length ?? 0) > 0
+    (s) => s.modifierGroups.length > 0
   );
   const hasSlotModifiers = slots.length > 1;
   const hasInclusions = (combo?.categoryInclusions?.length ?? 0) > 0;
@@ -318,7 +315,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   const slotScrollRef = useRef<HTMLDivElement>(null);
   const [slotStep, setSlotStep] = useState(0);
   const [slotSelections, setSlotSelections] = useState<SlotSelection[]>(() => {
-    const overrideMap = new Map((initialCombo?.modifierOverrides ?? []).map((ov) => [Number(ov.modifierOptionId), ov]));
+    const overrideMap = new Map((initialCombo?.optionOverrides ?? []).map((ov) => [Number(ov.modifierOptionId), ov]));
     return slots.map((s) => buildEmptySlotSelection(s, overrideMap));
   });
   const [slotGroupErrors, setSlotGroupErrors] = useState<Set<number>>(new Set());
@@ -332,7 +329,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   useEffect(() => {
     if (!hasSlotModifiers) return;
     setSlotStep(0);
-    const overrideMap = new Map((combo?.modifierOverrides ?? []).map((ov) => [Number(ov.modifierOptionId), ov]));
+    const overrideMap = new Map((combo?.optionOverrides ?? []).map((ov) => [Number(ov.modifierOptionId), ov]));
     setSlotSelections(slots.map((s) => buildEmptySlotSelection(s, overrideMap)));
     setSlotGroupErrors(new Set());
     // Solo al cambiar de combo: `slots` y los overrides se recalculan en cada render y borrarían lo que se está eligiendo.
@@ -391,7 +388,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   // Ajusta la cantidad de una opción con stepper dentro de un slot del combo
   // (grupo con allowsQuantity, ej. "2x Queso Cheddar" en un slot del stepper multi-producto).
   const setSlotOptionQty = (
-    group: ComboSlotExpanded["product"]["modifierGroups"][number],
+    group: ComboSlotExpanded["modifierGroups"][number],
     optionId: number,
     newQty: number
   ) => {
@@ -492,7 +489,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
       });
 
       const eff = result ? Number(result.breakdown.effectivePerCombo) : null;
-      const unit = Number.isFinite(eff) ? eff! : (toNum(combo.effectivePrice ?? combo.basePrice));
+      const unit = Number.isFinite(eff) ? eff! : combo.price;
 
       const img = fixImageUrl(combo.imageUrl ?? "") || "/placeholder.svg";
 
@@ -501,7 +498,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
         const slot = slots[i];
         const options = slotSelectedByGroupToOptions(sel.selectedByGroup);
         const optNames = options.map(({ id, qty: optQty }) => {
-          for (const g of slot.product.modifierGroups) {
+          for (const g of slot.modifierGroups) {
             const o = g.options.find((op) => op.id === id);
             if (o) return optQty > 1 ? `${optQty}x ${o.name}` : o.name;
           }
@@ -509,8 +506,8 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
         }).filter(Boolean);
 
         return {
-          productId: slot.product.id,
-          name: slot.product.name,
+          productId: slot.productId,
+          name: slot.productName,
           qty: 1,
           isMain: i === 0,
           comboItemId: sel.comboItemId,
@@ -525,8 +522,8 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
       const fixedSlots = (combo?.slots ?? [])
         .filter((s) => !selectedKeys.has(`${s.comboItemId}:${s.slotIndex}`))
         .map((s) => ({
-          productId: s.product.id,
-          name: s.product.name,
+          productId: s.productId,
+          name: s.productName,
           qty: 1,
           isMain: false,
           comboItemId: s.comboItemId,
@@ -586,12 +583,6 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
     setInclusionErrors({});
     setFormError(null);
   }, [combo, inclusionsProducts]);
-
-  useEffect(() => {
-    if (combo && !isAllowedForDelivery((combo as any).channel)) {
-      router.replace("/");
-    }
-  }, [combo, router]);
 
   // cerrar dropdowns de inclusiones
   useEffect(() => {
@@ -697,7 +688,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   };
 
   // Labels de promo a mostrar en banner — siempre desde el catálogo (combo.activePromoLabels
-  // para promos sin restricción de modificador + activatesPromo por opción para las
+  // para promos sin restricción de modificador + promoLabel por opción para las
   // restringidas a un modificador puntual). Nunca desde el endpoint genérico de
   // /price-lists/active-promos: ese es exclusivo de home/categorías (PromoBanner).
   const promoBannerLabels = useMemo(() => {
@@ -712,7 +703,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
     }
 
     const allOpts = groups.flatMap((g) => g.options);
-    const modifierLabel = allOpts.find((o) => o.activatesPromo)?.activatesPromo?.label ?? null;
+    const modifierLabel = allOpts.find((o) => o.promoLabel)?.promoLabel ?? null;
     if (modifierLabel && !seen.has(modifierLabel)) {
       seen.add(modifierLabel);
       labels.push(modifierLabel);
@@ -743,25 +734,25 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   };
 
   // precios
-  const baseList = toNum(combo?.basePrice);
-  const baseEff = toNum(combo?.effectivePrice ?? combo?.basePrice);
+  // `price` es el precio final del combo y `originalPrice` el anterior al descuento (si lo hay).
+  const baseList = combo ? combo.originalPrice ?? combo.price : 0;
+  const baseEff = combo?.price ?? 0;
   // Descuenta includedFreeCount por grupo (mismas reglas que el Backend) antes de sumar
   // el extra de cada opción — si no, el subtotal en vivo cobraría opciones que son gratis.
   const optionExtra = useMemo(() => {
     let sum = 0;
     for (const group of groups) {
       const qtyMap = selectedByGroup.get(group.id) ?? new Map<number, number>();
-      const rule = mainItemModifierGroupRules.find((r) => r.modifierGroupId === group.id);
-      const freeUnitsByOptionId = computeFreeUnitsByOption(group, qtyMap, rule?.includedFreeCount ?? 0);
+      const freeUnitsByOptionId = computeFreeUnitsByOption(group, qtyMap, mainItemFreeByGroup.get(group.id) ?? 0);
       for (const opt of group.options) {
         const optQty = qtyMap.get(opt.id) ?? 0;
         if (optQty <= 0) continue;
         const paidUnits = optQty - (freeUnitsByOptionId.get(opt.id) ?? 0);
-        sum += toNum(opt.precio_extra) * paidUnits;
+        sum += opt.priceExtra * paidUnits;
       }
     }
     return sum;
-  }, [groups, selectedByGroup, mainItemModifierGroupRules]);
+  }, [groups, selectedByGroup, mainItemFreeByGroup]);
   const hasPromo = Number.isFinite(baseList) && Number.isFinite(baseEff) && baseEff < baseList;
   const promoFactor = hasPromo && baseList > 0 ? Math.max(0, Math.min(1, baseEff / baseList)) : 1;
 
@@ -809,7 +800,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
         const fin = priceWithInclusionRuleAndPromo(raw, inc, promoFactor) ?? raw;
         out.push({
           inclusionId: key,
-          inclusionTitle: inc.name || inc.category?.name || "Opción",
+          inclusionTitle: inc.name || "Opción",
           productId: Number(p?.id ?? 0),
           name: String(p?.name ?? "Ítem"),
           unitPrice: fin,
@@ -883,7 +874,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
     fixImageUrl(
       (combo?.imageUrl && combo.imageUrl.trim() ? combo.imageUrl : "") ||
       (mainProduct?.imageUrl && mainProduct.imageUrl.trim() ? mainProduct.imageUrl : "") ||
-      (mainItem?.product?.imageUrl && mainItem.product.imageUrl.trim() ? mainItem.product.imageUrl : "") ||
+      (mainItem?.imageUrl && mainItem.imageUrl.trim() ? mainItem.imageUrl : "") ||
       ""
     ) || "/placeholder.svg";
 
@@ -957,8 +948,8 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
     const comboItems = simpleSlots.map((sl) => {
       const meta = slotMeta.get(`${sl.combo_item_id}:${sl.slot_index}`);
       return {
-        productId: Number(meta?.product.id ?? 0),
-        name: meta?.product.name ?? "Ítem",
+        productId: Number(meta?.productId ?? 0),
+        name: meta?.productName ?? "Ítem",
         qty: 1,
         isMain: mainComboItemId != null && sl.combo_item_id === mainComboItemId,
         comboItemId: sl.combo_item_id,
@@ -986,7 +977,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
       optionId: Number(option.id),
       optionName: optQty > 1 ? `${optQty}x ${option.name || ""}` : (option.name || ""),
       tipo: group.name || "Modificador",
-      priceExtra: toNum(option.precio_extra) * optQty,
+      priceExtra: option.priceExtra * optQty,
       qty: optQty,
     }));
 
@@ -1096,7 +1087,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                       const prevSlot = slots[i];
                       const prevOptNames = slotSelectedByGroupToOptions(prevSel.selectedByGroup)
                         .map(({ id: oid, qty: oQty }) => {
-                          for (const g of prevSlot.product.modifierGroups) {
+                          for (const g of prevSlot.modifierGroups) {
                             const o = g.options.find((op) => op.id === oid);
                             if (o) return oQty > 1 ? `${oQty}x ${o.name}` : o.name;
                           }
@@ -1107,7 +1098,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                         <div key={i} className="rounded-xl bg-black/[0.04] px-3 py-2 flex items-start gap-2">
                           <span className="text-[10px] font-black uppercase text-muted-foreground/60 mt-0.5 shrink-0 w-3 text-center">{i + 1}</span>
                           <div className="min-w-0 flex-1">
-                            <span className="text-xs font-semibold text-muted-foreground">{prevSlot.product.name}</span>
+                            <span className="text-xs font-semibold text-muted-foreground">{prevSlot.productName}</span>
                             {prevOptNames.length > 0 && (
                               <p className="text-[11px] text-muted-foreground/70 mt-0.5 truncate">{prevOptNames.join(" · ")}</p>
                             )}
@@ -1126,17 +1117,16 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                       {slotStep + 1} de {slots.length}
                     </p>
                   )}
-                  <p className="text-xl font-extrabold leading-tight text-foreground">{currentSlot.product.name}</p>
+                  <p className="text-xl font-extrabold leading-tight text-foreground">{currentSlot.productName}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     {slots.length > 1
-                      ? `¿Cómo querés esta ${currentSlot.product.name.toLowerCase()}?`
+                      ? `¿Cómo querés esta ${currentSlot.productName.toLowerCase()}?`
                       : "Elegí tus opciones"}
                   </p>
                 </div>
 
-                {currentSlot.product.modifierGroups.map((group) => {
-                  const rule = currentSlot.modifierGroupRules.find((r) => r.modifierGroupId === group.id);
-                  const freeCount = rule?.includedFreeCount ?? 0;
+                {currentSlot.modifierGroups.map((group) => {
+                  const freeCount = group.includedFreeCount;
                   const qtyMap = currentSlotSel.selectedByGroup.get(group.id) ?? new Map<number, number>();
                   const hasError = slotGroupErrors.has(group.id);
                   const isRadio = group.maxSelections === 1;
@@ -1152,16 +1142,8 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                   const freeUnitsByOptionId = computeFreeUnitsByOption(
                     {
                       ...group,
-                      options: visibleOptions.map((o) => ({
-                        id: o.id,
-                        name: o.name,
-                        precio_extra: modifierOverrideByOptionId.get(o.id)?.extraOverride ?? (o.priceExtra ?? 0),
-                        isDefault: !!o.isDefault,
-                        isActive: true,
-                        sortOrder: o.sortOrder ?? 0,
-                        maxQuantity: o.maxQuantity ?? null,
-                      })),
-                    } as unknown as ModifierGroup,
+                      options: visibleOptions.map((o) => ({ ...o, priceExtra: modifierOverrideByOptionId.get(o.id)?.extraOverride ?? o.priceExtra })),
+                    },
                     qtyMap,
                     freeCount
                   );
@@ -1301,7 +1283,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                   const max = Number(inc.maxChoices ?? 1);
                   const isSingle = max <= 1;
                   const min = Number(inc.minChoices ?? 0);
-                  const title = capitalizeFirst(inc.name || inc.subcategory?.name || inc.category?.name || "Elegí tu opción");
+                  const title = capitalizeFirst(inc.name || "Elegí tu opción");
 
                   return (
                     <div key={key} className="space-y-1.5">
@@ -1476,7 +1458,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
             <div className="flex items-center justify-between mb-2 px-1">
               <span className="text-xs text-muted-foreground">Subtotal</span>
               <span className="text-sm font-bold text-[var(--brand-color)]">
-                {slotSubtotal != null ? fmt(slotSubtotal) : fmt(toNum(combo?.effectivePrice ?? combo?.basePrice))}
+                {slotSubtotal != null ? fmt(slotSubtotal) : fmt(combo?.price ?? 0)}
               </span>
             </div>
           </div>
@@ -1585,8 +1567,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
             const isRadio = group.maxSelections === 1;
             const qtyMap = selectedByGroup.get(group.id) ?? new Map<number, number>();
             const hasError = missingModifierGroupId === group.id;
-            const rule = mainItemModifierGroupRules.find((r) => r.modifierGroupId === group.id);
-            const freeCount = rule?.includedFreeCount ?? 0;
+            const freeCount = mainItemFreeByGroup.get(group.id) ?? 0;
             const freeUnitsByOptionId = computeFreeUnitsByOption(group, qtyMap, freeCount);
             const selectedCount = Array.from(qtyMap.values()).filter((q) => q > 0).length;
 
@@ -1621,7 +1602,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                 {group.options.map((o) => {
                   const optQty = qtyMap.get(o.id) ?? 0;
                   const active = optQty > 0;
-                  const plus = toNum(o.precio_extra);
+                  const plus = o.priceExtra;
                   const usesStepper = !!group.allowsQuantity;
                   const freeUnits = freeUnitsByOptionId.get(o.id) ?? 0;
                   const paidUnits = optQty - freeUnits;
@@ -1650,7 +1631,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                         )}
                         <span className="text-sm flex items-center gap-1.5">
                           {o.name || "Opción"}
-                          {o.activatesPromo && (
+                          {o.promoLabel && (
                             <span className="text-[10px] font-bold bg-green-100 text-green-700 rounded px-1.5 py-0.5 leading-none">
                               PROMO
                             </span>
@@ -1719,7 +1700,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                 const max = Number(inc.maxChoices ?? 1);
                 const min = Number(inc.minChoices ?? 0);
                 const isSingle = max <= 1;
-                const title = capitalizeFirst(inc.name || inc.subcategory?.name || inc.category?.name || "Elige una opción");
+                const title = capitalizeFirst(inc.name || "Elige una opción");
 
                 const selectedValue = sel[0] ?? "";
 
@@ -1910,7 +1891,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                   const quantity = Number(it.quantity ?? 0);
                   return (
                     <li key={String(it.id)}>
-                      {it.product?.name ?? "Item"} {quantity > 1 ? `x${quantity}` : ""}
+                      {it.name} {quantity > 1 ? `x${quantity}` : ""}
                     </li>
                   );
                 })}

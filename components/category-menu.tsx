@@ -43,7 +43,7 @@ export default function CategoryMenu({ categories, onCategorySelect }: CategoryM
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-4 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
       {categories.map((c) => {
-        const imgSrc = (c.imageUrl && c.imageUrl.trim()) ? c.imageUrl : fallbackLogo;
+        const imgSrc = fallbackLogo;
         const url = targetFor(c);
 
         return (

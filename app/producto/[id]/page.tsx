@@ -34,7 +34,7 @@ const toNum = (v: unknown) =>
   typeof v === "string" ? Number(v) : typeof v === "number" ? v : 0;
 
 // Reparte includedFreeCount entre las opciones seleccionadas de un grupo: las de menor
-// precio_extra consumen el cupo gratis primero (empate por sortOrder), igual que
+// priceExtra consumen el cupo gratis primero (empate por el orden del servidor), igual que
 // buildComboOptionSnapshotsWithFreeCount en el Backend. Devuelve unidades gratis por optionId.
 // (misma lógica que components/combo-page.tsx -> computeFreeUnitsByOption)
 function computeFreeUnitsByOption(
@@ -46,7 +46,7 @@ function computeFreeUnitsByOption(
   if (freeCount <= 0) return freeUnitsByOptionId;
 
   const selected = group.options
-    .map((o) => ({ id: o.id, qty: qtyMap.get(o.id) ?? 0, precioExtra: toNum(o.precio_extra), sortOrder: o.sortOrder ?? 0 }))
+    .map((o, index) => ({ id: o.id, qty: qtyMap.get(o.id) ?? 0, precioExtra: o.priceExtra, sortOrder: index }))
     .filter((o) => o.qty > 0)
     .sort((a, b) => a.precioExtra - b.precioExtra || a.sortOrder - b.sortOrder);
 
@@ -60,23 +60,14 @@ function computeFreeUnitsByOption(
 }
 
 // ------- Warm cache helpers (sessionStorage) -------
-const warmKey = (id: string | number) => `prefetch:product:${id}`;
+const warmKey = (id: string | number) => `prefetch:product:v2:${id}`;
 function readWarmProduct(id: string | number): Product | null {
   try {
     const raw = sessionStorage.getItem(warmKey(id));
     if (!raw) return null;
-    const p = JSON.parse(raw);
-    // defensivo: dejamos solo lo básico
-    return {
-      id: p.id,
-      name: p.name,
-      description: p.description ?? "",
-      price: p.price,
-      imageUrl: p.imageUrl,
-      productOptions: Array.isArray(p.productOptions) ? p.productOptions : [],
-      modifierGroups: Array.isArray(p.modifierGroups) ? p.modifierGroups : [],
-      category: p.category,
-    } as Product;
+    const p = JSON.parse(raw) as Product;
+    // defensivo: solo se acepta la forma del contrato (lo guardado por una versión anterior se ignora)
+    return p?.type === "simple" && typeof p.price === "number" ? p : null;
   } catch {
     return null;
   }
@@ -258,10 +249,6 @@ export default function ProductDetailPage() {
   // Grupos de modificadores del producto (ya vienen ordenados y filtrados por isActive)
   const groups = useMemo(() => prod?.modifierGroups ?? [], [prod]);
 
-  // Reglas de includedFreeCount del producto suelto (independientes de la regla que
-  // este mismo producto pueda tener dentro de un combo).
-  const modifierGroupRules = useMemo(() => prod?.modifierGroupRules ?? [], [prod]);
-
   // Opciones seleccionadas con cantidad (todos los grupos)
   const allSelectedWithQty = useMemo(() => {
     const result: { id: number; qty: number }[] = [];
@@ -348,7 +335,7 @@ export default function ProductDetailPage() {
   };
 
   // Labels de promo a mostrar en banner — siempre desde el catálogo (prod.activePromoLabels
-  // para promos sin restricción de modificador + activatesPromo por opción para las
+  // para promos sin restricción de modificador + promoLabel por opción para las
   // restringidas a un modificador puntual). Nunca desde el endpoint genérico de
   // /price-lists/active-promos: ese es exclusivo de home/categorías (PromoBanner).
   const promoBannerLabels = useMemo(() => {
@@ -363,7 +350,7 @@ export default function ProductDetailPage() {
     }
 
     const allOpts = groups.flatMap((g) => g.options);
-    const modifierLabel = allOpts.find((o) => o.activatesPromo)?.activatesPromo?.label ?? null;
+    const modifierLabel = allOpts.find((o) => o.promoLabel)?.promoLabel ?? null;
     if (modifierLabel && !seen.has(modifierLabel)) {
       seen.add(modifierLabel);
       labels.push(modifierLabel);
@@ -380,17 +367,17 @@ export default function ProductDetailPage() {
     let sum = 0;
     for (const group of groups) {
       const qtyMap = selectedByGroup.get(group.id) ?? new Map<number, number>();
-      const rule = modifierGroupRules.find((r) => r.modifierGroupId === group.id);
-      const freeUnitsByOptionId = computeFreeUnitsByOption(group, qtyMap, rule?.includedFreeCount ?? 0);
+      // Unidades incluidas sin cargo del producto suelto (independientes de la regla que tenga dentro de un combo): vienen en el grupo.
+      const freeUnitsByOptionId = computeFreeUnitsByOption(group, qtyMap, group.includedFreeCount);
       for (const opt of group.options) {
         const optQty = qtyMap.get(opt.id) ?? 0;
         if (optQty <= 0) continue;
         const paidUnits = optQty - (freeUnitsByOptionId.get(opt.id) ?? 0);
-        sum += toNum(opt.precio_extra) * paidUnits;
+        sum += opt.priceExtra * paidUnits;
       }
     }
     return sum;
-  }, [groups, selectedByGroup, modifierGroupRules]);
+  }, [groups, selectedByGroup]);
   const localTotal = (base + optionsExtraTotal) * qty;
 
   // 🔁 Cotizar en el back (promos) cada vez que cambian qty / opciones / producto
@@ -478,7 +465,7 @@ export default function ProductDetailPage() {
         const baseNum =
           typeof prod.price === "string" ? Number(prod.price) : (prod.price ?? 0);
         const extrasNum = currentSelectedEntries.reduce(
-          (sum, { option, qty: optQty }) => sum + toNum(option.precio_extra) * optQty,
+          (sum, { option, qty: optQty }) => sum + option.priceExtra * optQty,
           0
         );
         unit = baseNum + extrasNum;
@@ -492,7 +479,7 @@ export default function ProductDetailPage() {
       optionId: Number(option.id),
       optionName: optQty > 1 ? `${optQty}x ${option.name || ""}` : (option.name || ""),
       tipo: group.name || "Modificador",
-      priceExtra: toNum(option.precio_extra) * optQty,
+      priceExtra: option.priceExtra * optQty,
       qty: optQty,
     }));
 
@@ -584,8 +571,7 @@ export default function ProductDetailPage() {
               const isRadio = group.maxSelections === 1;
               const qtyMap = selectedByGroup.get(group.id) ?? new Map<number, number>();
               const hasError = missingModifierGroupId === group.id;
-              const rule = modifierGroupRules.find((r) => r.modifierGroupId === group.id);
-              const freeCount = rule?.includedFreeCount ?? 0;
+              const freeCount = group.includedFreeCount;
               const freeUnitsByOptionId = computeFreeUnitsByOption(group, qtyMap, freeCount);
               const selectedCount = Array.from(qtyMap.values()).filter((q) => q > 0).length;
 
@@ -620,7 +606,7 @@ export default function ProductDetailPage() {
                   {group.options.map((o) => {
                     const optQty = qtyMap.get(o.id) ?? 0;
                     const active = optQty > 0;
-                    const plus = toNum(o.precio_extra);
+                    const plus = o.priceExtra;
                     const usesStepper = !!group.allowsQuantity;
                     const freeUnits = freeUnitsByOptionId.get(o.id) ?? 0;
                     const paidUnits = optQty - freeUnits;
@@ -649,7 +635,7 @@ export default function ProductDetailPage() {
                           )}
                           <span className="text-sm flex items-center gap-1.5">
                             {o.name || "Opción"}
-                            {o.activatesPromo && (
+                            {o.promoLabel && (
                               <span className="text-[10px] font-bold bg-green-100 text-green-700 rounded px-1.5 py-0.5 leading-none">
                                 PROMO
                               </span>
@@ -711,7 +697,7 @@ export default function ProductDetailPage() {
             <div className="rounded-2xl ring-1 ring-black/5 bg-white/60 p-3">
               <div className="text-sm font-semibold mb-2 flex items-center justify-between">
                 <span>Cantidad:</span>
-                {isWholesaleMode(runtime) && prod?.stock !== undefined && (
+                {isWholesaleMode(runtime) && prod?.stock != null && (
                   <span className="text-xs font-normal text-muted-foreground">
                     Disponible: {prod.stock}
                   </span>
@@ -732,12 +718,12 @@ export default function ProductDetailPage() {
                   variant="outline"
                   onClick={() =>
                     setQty((q) =>
-                      isWholesaleMode(runtime) && prod?.stock !== undefined ? Math.min(prod.stock, q + 1) : q + 1
+                      isWholesaleMode(runtime) && prod?.stock != null ? Math.min(prod.stock, q + 1) : q + 1
                     )
                   }
                   disabled={
                     (loading && !prod) ||
-                    (isWholesaleMode(runtime) && prod?.stock !== undefined && qty >= prod.stock)
+                    (isWholesaleMode(runtime) && prod?.stock != null && qty >= prod.stock)
                   }
                 >
                   ＋

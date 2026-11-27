@@ -1,8 +1,7 @@
-﻿import { notFound, redirect } from "next/navigation";
+﻿import { notFound } from "next/navigation";
 
 import ComboDetailPage from "@/components/combo-page";
 import { fetchComboDetail } from "@/lib/api/combos";
-import { isAllowedForDelivery } from "@/lib/channel";
 import { apiBase as resolveApiBase } from "@/lib/apiBase";
 
 interface ComboPageProps {
@@ -20,10 +19,6 @@ export default async function ComboPage({ params }: ComboPageProps) {
 
   if (!combo) {
     notFound();
-  }
-
-  if (!isAllowedForDelivery(combo.channel)) {
-    redirect("/");
   }
 
   return (

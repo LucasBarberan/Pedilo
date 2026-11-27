@@ -1,0 +1,34 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "type": "simple",
+        "id": 102,
+        "name": "Producto 3",
+        "description": "Descripción del producto",
+        "imageUrl": "/static/products/producto-1.jpg",
+        "categoryId": 10,
+        "subcategoryId": 20,
+        "price": 1800,
+        "originalPrice": 2000,
+        "promoLabel": "-10%",
+        "stock": null,
+        "sku": null,
+        "barcode": null,
+        "hasModifiers": false,
+        "isDefaultExtra": false,
+        "pricingMode": "FIXED_PRICE",
+        "saleUnit": null,
+        "saleUnitPrecision": null,
+        "openPrice": false
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}

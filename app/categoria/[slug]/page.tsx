@@ -41,7 +41,6 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   if (!category && searchId) {
     category =
       categories.find((c) => String(c.id) === String(searchId)) ??
-      categories.find((c) => String(c.code ?? "") === String(searchId)) ??
       null;
   }
 

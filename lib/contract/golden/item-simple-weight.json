@@ -1,0 +1,34 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "type": "simple",
+        "id": 103,
+        "name": "Producto por peso",
+        "description": "Descripción del producto",
+        "imageUrl": "/static/products/producto-1.jpg",
+        "categoryId": 10,
+        "subcategoryId": 20,
+        "price": 3200,
+        "originalPrice": null,
+        "promoLabel": null,
+        "stock": 12.5,
+        "sku": "PESO-001",
+        "barcode": null,
+        "hasModifiers": false,
+        "isDefaultExtra": false,
+        "pricingMode": "PER_WEIGHT",
+        "saleUnit": "kg",
+        "saleUnitPrecision": 3,
+        "openPrice": false
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}

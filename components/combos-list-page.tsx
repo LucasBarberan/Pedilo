@@ -10,8 +10,8 @@ import ClosedBanner from "@/components/closed-banner";
 import InfoBanner from "@/components/info-banner";
 import BlockingLoader from "@/components/blocking-loader";
 import { fixImageUrl } from "@/lib/img";
-import { isAllowedForDelivery } from "@/lib/channel";
 import { fetchCombos, type Combo } from "@/lib/api/combos";
+import { fetchCategories } from "@/lib/categories";
 import PromoBanner from "./promo-banner";
 
 const toNum = (v: unknown): number | null => {
@@ -61,18 +61,11 @@ export default function CombosListScreen({ initialCombos, categoryName, category
           baseUrl: apiBase ?? undefined,
           signal: controller.signal,
           categoryId: categoryId ?? undefined,
-          withItems: true,
-          withEffectivePrice: true,
-          onlyActive: true,
-          onlyDeliveryAllowed: true,
-          onlyComboCategory: true,
         });
-        if (!cancelled) {
-          setCombos(data);
-          if (!categoryName && data.length > 0) {
-            const first = data[0];
-            setTitleOverride(first.categoryName ?? first.category?.name ?? null);
-          }
+        if (!cancelled) setCombos(data);
+        if (!categoryName && data.length > 0) {
+          const categories = await fetchCategories({ baseUrl: apiBase ?? undefined, signal: controller.signal });
+          if (!cancelled) setTitleOverride(categories.find((c) => c.id === data[0].categoryId)?.name ?? null);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -97,34 +90,14 @@ export default function CombosListScreen({ initialCombos, categoryName, category
   }, [titleOverride]);
 
   const buildMainImage = (combo: Combo) => {
-    const main = combo.items?.find((item) => item?.isMain);
-    const arr = combo.items ?? [];
-    const fallback = arr.find((item) => item?.isMain) ?? arr[0];
-    const mainImg =
-      (combo.imageUrl && combo.imageUrl.trim ? combo.imageUrl.trim() : combo.imageUrl) ||
-      (main?.product?.imageUrl ?? fallback?.product?.imageUrl ?? "");
-    return fixImageUrl(mainImg || undefined) || "/placeholder.svg";
+    const main = combo.items.find((item) => item.isMain) ?? combo.items[0];
+    return fixImageUrl(combo.imageUrl || main?.imageUrl || undefined) || "/placeholder.svg";
   };
 
+  // Precarga la imagen del combo antes de navegar a su detalle.
   const prewarmCombo = (combo: Combo) => {
-    try {
-      sessionStorage.setItem(
-        `prefetch:combo:${combo.id}`,
-        JSON.stringify({
-          id: combo.id,
-          name: combo.name,
-          description: combo.description ?? "",
-          imageUrl: buildMainImage(combo),
-          basePrice: combo.basePrice ?? null,
-          effectivePrice: combo.effectivePrice ?? null,
-        })
-      );
-    } catch {
-      // ignore storage errors
-    }
-
     const src = buildMainImage(combo);
-    if (src && typeof window !== "undefined" && typeof Image !== "undefined") {
+    if (src && typeof window !== "undefined") {
       const img = new window.Image();
       img.src = src;
     }
@@ -150,20 +123,9 @@ export default function CombosListScreen({ initialCombos, categoryName, category
       <div className="mx-auto w-full max-w-6xl px-4 py-4 pb-28 grid grid-cols-1 gap-4 md:grid-cols-2">
         {!loading &&
           combos
-            .filter((combo) => {
-              if (!isAllowedForDelivery(combo.channel)) return false;
-              if (combo.active === false) return false;
-              if (combo.category?.isComboCategory !== true) return false;
-              if (categoryId) {
-                const current = combo.categoryId ?? combo.category?.id;
-                return String(current ?? "") === String(categoryId);
-              }
-              return true;
-            })
             .map((combo) => {
-              const base = toNum(combo.basePrice);
-              const eff = toNum(combo.effectivePrice);
-              const showDiscount = !!combo.promoLabel && base !== null && eff !== null && eff < base;
+              // `originalPrice` solo viene cuando hay descuento.
+              const showDiscount = combo.originalPrice !== null;
               const imgSrc = buildMainImage(combo);
 
               return (
@@ -201,11 +163,11 @@ export default function CombosListScreen({ initialCombos, categoryName, category
                     <div className="mt-2 flex items-baseline gap-2">
                       {showDiscount && (
                         <span data-testid="price-original" className="text-sm text-muted-foreground line-through">
-                          {fmtPrice(base)}
+                          {fmtPrice(combo.originalPrice)}
                         </span>
                       )}
                       <span data-testid="price-final" className="text-lg font-extrabold text-[var(--brand-color)]">
-                        {fmtPrice(showDiscount ? eff : (eff ?? base))}
+                        {fmtPrice(combo.price)}
                       </span>
                     </div>
                   </div>

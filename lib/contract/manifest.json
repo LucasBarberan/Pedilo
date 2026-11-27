@@ -1,0 +1,19 @@
+{
+  "note": "sha256 de cada golden payload (contenido con saltos LF). Regenerar con: npx tsx scripts/verify-contract-manifest.ts --write",
+  "files": {
+    "categories.json": "9aebd7cc80ceec4327f887cce1293fb2b65bc3d30c40f70fa848d5ee5457b92a",
+    "combo-detail.json": "11341d1c59472f8b1d406c642d6ec1bf7bbcd62a99aab2556bd5dc4ba897b2d4",
+    "combos.json": "6264cf6b079d1b6a6e020c6655f4bbbd5fb69e6a69a1385acd923595340e513c",
+    "error-400.json": "453037cb61f977ff3999e73de676da6be83b291947200aa35f08a669fa77473b",
+    "item-simple-discount.json": "6a2d76a33cd737d3fb719c54335847b5d8f23cecbd00fcebc64ef8e9b30dc30a",
+    "item-simple-modifiers.json": "6fd59a73e5a7577dc3ae31deef6076cc4f7633265d1fc6793cb6038fb351e948",
+    "item-simple-open-price.json": "a23d943c9d0050ccd7b91689af93cf81baa9666486ec1967e8aed657c8882a8b",
+    "item-simple-weight.json": "52e50fb250949ccf9c0a672011ea9b60f52631a3f1ac9d619aaa5a5b0f1f7df1",
+    "item-simple.json": "8f32c2ac93db1b1f23995e18dc106567d0b7ad09ecc683f708b18f72c6ec5b48",
+    "item-style.json": "210d69c8273514496812712543e0eb4a8eb4e2784a2dec34fc8c2d8f8eefdfbd",
+    "page-empty.json": "c8eb19f164092905ef1016f2ad0fe2cd5199781aed5afdcf6a4f218845ec0d2d"
+  },
+  "types": {
+    "catalog.contract.ts": "28418f94e45ebec1158cea9e5ef68ceb6fb62656255aedd787ab736e22218739"
+  }
+}

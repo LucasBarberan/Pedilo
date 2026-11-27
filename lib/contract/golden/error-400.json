@@ -1,0 +1,5 @@
+{
+  "success": false,
+  "error": "La página debe ser un número entero",
+  "code": "INVALID_INPUT"
+}
