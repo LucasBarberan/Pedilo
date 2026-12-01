@@ -22,7 +22,8 @@ const files = ["app", "components", "lib"].flatMap((dir) => sourceFiles(path.joi
 
 const FORBIDDEN = [
   ["normalizador de catálogo", /function\s+normalize\w*(Product|Combo|Categor|Subcategor|Modifier|Slot)\w*\s*\(/],
-  ["ruta de lectura anterior", /\/(product-skus|subcategories)\?|\$\{base\}\/combo\/|\/pos\/(search|scan|style)/],
+  ["ruta de lectura anterior", /\/(product-skus|subcategories)\?|\/pos\/(search|scan|style)/],
+  ["ruta retirada del Backend", /\$\{base\}\/(product-templates|product-skus|combo|products|pos)\b|['"`]\/api\/(proxy\/)?(product-templates|product-skus|combo|products|pos)\b/],
   ["nombres de campo de la forma vieja", /\b(precio_extra|activatesPromo|modifierGroupRules|modifierOverrides)\b/],
 ];
 
