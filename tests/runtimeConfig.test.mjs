@@ -199,3 +199,17 @@ test("el JSON para <script> no puede cerrar la etiqueta ni romper por separadore
   assert.ok(!out.includes(" "));
   assert.equal(JSON.parse(out).name, "</script><script>alert(1)</script>");
 });
+
+test("solo un dominio que el registro no conoce queda marcado como desconocido", async () => {
+  const load = async (status, body) => {
+    const loader = createRuntimeConfigLoader({ backendUrl: "http://backend:5000/api", internalKey: "k", fetchImpl: async () => new Response(JSON.stringify(body), { status }) });
+    return [await loader.load("otro.example.test"), await loader.load("otro.example.test")];
+  };
+  const [first, cached] = await load(404, { code: "TENANT_NOT_FOUND" });
+  assert.equal(first.unknownHost, true);
+  assert.equal(cached.unknownHost, true);
+  for (const [status, body] of [[403, { code: "TENANT_SUSPENDED" }], [401, {}], [404, {}], [500, { code: "TENANT_NOT_FOUND" }]]) {
+    const [config] = await load(status, body);
+    assert.equal(config.unknownHost, undefined, `respuesta ${status}`);
+  }
+});

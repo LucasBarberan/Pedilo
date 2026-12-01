@@ -27,6 +27,7 @@ export const dynamic = "force-dynamic";
 // imagen para todos los clientes ya no pueden ser constantes del build. En single (por defecto) siguen siendo las variables de siempre.
 export async function generateMetadata(): Promise<Metadata> {
   const c = await getRuntimeConfig();
+  if (c.unknownHost) return {};
   const icon = c.faviconUrl ?? "/favicon.ico?=v2";
   return {
     title: {
@@ -57,6 +58,14 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   const runtime = await getRuntimeConfig();
+  // Dirección que no es de ninguna tienda: página en blanco.
+  if (runtime.unknownHost) {
+    return (
+      <html lang="es">
+        <body />
+      </html>
+    );
+  }
   const cookieStore = await cookies();
   const testModeActive = !!cookieStore.get("pedilo_test_token")?.value;
   const tableModeActive = !!cookieStore.get("pedilo_table_token")?.value;

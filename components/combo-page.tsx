@@ -16,6 +16,7 @@ import { fixImageUrl } from "@/lib/img";
 import BlockingLoader from "@/components/blocking-loader";
 import type { ComboChoice, ComboDetail as ApiCombo, ComboCategoryInclusion as CategoryInclusion, ComboSlotExpanded, SlotSelection } from "@/lib/api/combos";
 import type { Product as ApiProduct, ModifierGroup, ModifierGroupOption } from "@/lib/api/products";
+import { buildDefaultSelection } from "@/lib/defaultSelection";
 import { quoteComboSlots, buildPromoLabel, type QuoteComboSlotInput, type QuoteComboInclusionInput } from "@/lib/pricing";
 import { completeComboSlots } from "@/lib/orderLines";
 import { useHideLayoutFooter } from "@/components/layout-shell";
@@ -57,18 +58,12 @@ const capitalizeFirst = (value: string) => {
 
 function buildEmptySlotSelection(slot: ComboSlotExpanded, overrideByOptionId?: Map<number, { isEnabled: boolean }>): SlotSelection {
   const selectedByGroup = new Map<number, Map<number, number>>();
-  for (const group of slot.modifierGroups) {
-    const visibleOptions = group.options.filter(
-      (o) => overrideByOptionId?.get(o.id)?.isEnabled !== false
-    );
-    // Grupos requeridos siempre necesitan algo seleccionado (default o, si no hay, la
-    // primera opción visible). Grupos opcionales solo se precompletan si tienen un
-    // default explícito — mismo criterio que buildDefaultSelection (combo simple).
-    const defaultOpt = visibleOptions.find((o) => o.isDefault) ?? (group.isRequired ? visibleOptions[0] : undefined);
-    if (defaultOpt) {
-      selectedByGroup.set(group.id, new Map([[defaultOpt.id, 1]]));
-    }
-  }
+  const visibleGroups = slot.modifierGroups.map((group) => ({
+    ...group,
+    options: group.options.filter((o) => overrideByOptionId?.get(o.id)?.isEnabled !== false),
+  }));
+  // Misma regla que en el resto de la tienda y en la caja: la de por defecto o, en un grupo obligatorio, la única.
+  for (const [groupId, options] of buildDefaultSelection(visibleGroups)) selectedByGroup.set(groupId, options);
   return {
     comboItemId: slot.comboItemId,
     slotIndex: slot.slotIndex,
@@ -98,21 +93,6 @@ function slotSelectedByGroupToOptions(selectedByGroup: Map<number, Map<number, n
   );
 }
 
-// ===== Selección inicial legacy =====
-
-// Selección inicial: preselecciona las opciones marcadas isDefault en cada grupo.
-function buildDefaultSelection(groups: ModifierGroup[]): Map<number, Map<number, number>> {
-  const initial = new Map<number, Map<number, number>>();
-  for (const group of groups) {
-    const defaults = group.options.filter((o) => o.isDefault);
-    if (defaults.length > 0) {
-      const qtyMap = new Map<number, number>();
-      for (const o of defaults) qtyMap.set(o.id, 1);
-      initial.set(group.id, qtyMap);
-    }
-  }
-  return initial;
-}
 
 // Reparte includedFreeCount entre las opciones seleccionadas de un grupo: las de menor
 // priceExtra consumen el cupo gratis primero (empate por el orden del servidor), igual que
@@ -688,7 +668,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
   };
 
   // Labels de promo a mostrar en banner — siempre desde el catálogo (combo.activePromoLabels
-  // para promos sin restricción de modificador + promoLabel por opción para las
+  // para promos sin restricción de modificador + promotions de cada opción para las
   // restringidas a un modificador puntual). Nunca desde el endpoint genérico de
   // /price-lists/active-promos: ese es exclusivo de home/categorías (PromoBanner).
   const promoBannerLabels = useMemo(() => {
@@ -703,10 +683,12 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
     }
 
     const allOpts = groups.flatMap((g) => g.options);
-    const modifierLabel = allOpts.find((o) => o.promoLabel)?.promoLabel ?? null;
-    if (modifierLabel && !seen.has(modifierLabel)) {
-      seen.add(modifierLabel);
-      labels.push(modifierLabel);
+    const promoted = allOpts.find((o) => o.promotions.length > 0);
+    for (const { label } of promoted?.promotions ?? []) {
+      if (!seen.has(label)) {
+        seen.add(label);
+        labels.push(label);
+      }
     }
 
     return labels;
@@ -1631,7 +1613,7 @@ export default function ComboDetailPage({ combo: initialCombo, mainProduct: init
                         )}
                         <span className="text-sm flex items-center gap-1.5">
                           {o.name || "Opción"}
-                          {o.promoLabel && (
+                          {o.promotions.length > 0 && (
                             <span className="text-[10px] font-bold bg-green-100 text-green-700 rounded px-1.5 py-0.5 leading-none">
                               PROMO
                             </span>

@@ -16,6 +16,8 @@ export type TableReservationsMode = "off" | "on" | "coming_soon";
 
 /** Configuración pública de un cliente (misma forma que `GET /api/public/tenant-config` del Backend). Nunca contiene secretos. */
 export type RuntimeConfig = {
+  /** El registro no conoce este dominio: no se muestra nada. Solo se marca con esa respuesta, nunca ante una falla. */
+  unknownHost?: boolean;
   name: string;
   description: string | null;
   brandColor: string;
@@ -56,6 +58,9 @@ export const NEUTRAL_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   vapidPublicKey: null,
   mapsPublicKey: null,
 }) as RuntimeConfig;
+
+/** Dominio que no es de ningún cliente (el DNS comodín hace que llegue cualquiera). */
+export const UNKNOWN_HOST_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({ ...NEUTRAL_RUNTIME_CONFIG, unknownHost: true }) as RuntimeConfig;
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -113,7 +118,7 @@ export type LoaderOptions = {
   onError?: (host: string, error: unknown) => void;
 };
 
-type Entry = { value: RuntimeConfig | null; fetchedAt: number; negativeUntil?: number };
+type Entry = { value: RuntimeConfig | null; fetchedAt: number; negativeUntil?: number; unknown?: boolean };
 
 export type RuntimeConfigLoader = {
   /** Config del cliente de ese Host: la de la caché vigente, la recién consultada, la última buena o la neutra. */
@@ -155,8 +160,9 @@ export function createRuntimeConfigLoader(opts: LoaderOptions): RuntimeConfigLoa
       if (res.status === 404 || res.status === 403 || res.status === 401) {
         // El Backend no reconoce el dominio (o está suspendido): se recuerda un rato y se muestra lo neutro. NO se conserva una
         // marca vieja de un dominio que dejó de existir.
-        touch(host, { value: null, fetchedAt: now(), negativeUntil: now() + negativeTtlMs });
-        return NEUTRAL_RUNTIME_CONFIG;
+        const unknown = res.status === 404 && (await res.json().catch(() => null))?.code === "TENANT_NOT_FOUND";
+        touch(host, { value: null, fetchedAt: now(), negativeUntil: now() + negativeTtlMs, unknown });
+        return unknown ? UNKNOWN_HOST_RUNTIME_CONFIG : NEUTRAL_RUNTIME_CONFIG;
       }
       if (!res.ok) throw new Error(`El Backend respondió ${res.status}`);
       const parsed = parseRuntimeConfig(await res.json());
@@ -181,7 +187,7 @@ export function createRuntimeConfigLoader(opts: LoaderOptions): RuntimeConfigLoa
 
       const entry = cache.get(host);
       if (entry) {
-        if (entry.negativeUntil !== undefined && now() < entry.negativeUntil) return NEUTRAL_RUNTIME_CONFIG;
+        if (entry.negativeUntil !== undefined && now() < entry.negativeUntil) return entry.unknown ? UNKNOWN_HOST_RUNTIME_CONFIG : NEUTRAL_RUNTIME_CONFIG;
         if (entry.negativeUntil === undefined && now() - entry.fetchedAt < ttlMs) {
           touch(host, entry);
           return entry.value ?? NEUTRAL_RUNTIME_CONFIG;

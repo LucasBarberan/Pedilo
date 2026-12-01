@@ -16,6 +16,7 @@ import { useBusinessStatusSmart } from "@/lib/hooks/useBusinessStatus";
 import BlockingLoader from "@/components/blocking-loader";
 import { fixImageUrl } from "@/lib/img";
 import { fetchProductById, type Product, type ModifierGroup, type ModifierGroupOption } from "@/lib/api/products";
+import { buildDefaultSelection } from "@/lib/defaultSelection";
 import { buildPromoLabel } from "@/lib/pricing";
 import { isWholesaleMode } from "@/lib/storeMode";
 import { useTableOrder } from "@/components/table-order-context";
@@ -71,20 +72,6 @@ function readWarmProduct(id: string | number): Product | null {
   } catch {
     return null;
   }
-}
-
-// Selección inicial: preselecciona las opciones marcadas isDefault en cada grupo.
-function buildDefaultSelection(groups: ModifierGroup[]): Map<number, Map<number, number>> {
-  const initial = new Map<number, Map<number, number>>();
-  for (const group of groups) {
-    const defaults = group.options.filter((o) => o.isDefault);
-    if (defaults.length > 0) {
-      const qtyMap = new Map<number, number>();
-      for (const o of defaults) qtyMap.set(o.id, 1);
-      initial.set(group.id, qtyMap);
-    }
-  }
-  return initial;
 }
 
 // ===== Helper local para cotizar (usa /pricing/quote si existe) =====
@@ -335,7 +322,7 @@ export default function ProductDetailPage() {
   };
 
   // Labels de promo a mostrar en banner — siempre desde el catálogo (prod.activePromoLabels
-  // para promos sin restricción de modificador + promoLabel por opción para las
+  // para promos sin restricción de modificador + promotions de cada opción para las
   // restringidas a un modificador puntual). Nunca desde el endpoint genérico de
   // /price-lists/active-promos: ese es exclusivo de home/categorías (PromoBanner).
   const promoBannerLabels = useMemo(() => {
@@ -350,10 +337,12 @@ export default function ProductDetailPage() {
     }
 
     const allOpts = groups.flatMap((g) => g.options);
-    const modifierLabel = allOpts.find((o) => o.promoLabel)?.promoLabel ?? null;
-    if (modifierLabel && !seen.has(modifierLabel)) {
-      seen.add(modifierLabel);
-      labels.push(modifierLabel);
+    const promoted = allOpts.find((o) => o.promotions.length > 0);
+    for (const { label } of promoted?.promotions ?? []) {
+      if (!seen.has(label)) {
+        seen.add(label);
+        labels.push(label);
+      }
     }
 
     return labels;
@@ -635,7 +624,7 @@ export default function ProductDetailPage() {
                           )}
                           <span className="text-sm flex items-center gap-1.5">
                             {o.name || "Opción"}
-                            {o.promoLabel && (
+                            {o.promotions.length > 0 && (
                               <span className="text-[10px] font-bold bg-green-100 text-green-700 rounded px-1.5 py-0.5 leading-none">
                                 PROMO
                               </span>
