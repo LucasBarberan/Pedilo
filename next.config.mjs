@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 
 // Extraer hostname/port del backend configurado en el entorno
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api";
+// `||` y no `??`: en `npm run dev:multi` la variable llega definida en vacío.
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 const apiParsed = new URL(apiUrl);
 const apiProtocol = apiParsed.protocol.replace(":", ""); // "http" o "https"
 const apiHostname = apiParsed.hostname;
