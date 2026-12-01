@@ -11,8 +11,18 @@
  *  - `id` = unidad vendible (la del carrito y las órdenes), `sku` = su código, `templateId` = producto o familia.
  *  - El precio se expresa con tres campos (`CatalogPrice`); el cliente no calcula descuentos ni totales (los totales: `/api/pricing/quote`).
  *
- * La forma `admin` (`scope=admin`) se agrega en la tarea 4.1, con los resultados de la auditoría 0.6.
+ * La forma `admin` (`scope=admin`, solo administrador) está al final: es la única que trae costo, margen y datos de inventario.
  */
+
+/** Una promoción: la que explica un precio o la que una opción activa. */
+export interface CatalogPromotion {
+  /** Identificador de la regla que la genera (hoy: el ítem de la lista de precios). */
+  id: number;
+  /** Texto listo para mostrar ("-10%", "2x1", "Pack x3"). */
+  label: string;
+  /** Tipo de beneficio (hoy: el tipo de precio del ítem, p. ej. `PERCENT_OFF`). */
+  type: string;
+}
 
 /** Precio de una unidad vendible: final, con lista de precios y promoción ya aplicadas. */
 export interface CatalogPrice {
@@ -20,8 +30,8 @@ export interface CatalogPrice {
   price: number;
   /** Precio antes del descuento; solo si el precio resuelto es menor que el del SKU, si no `null`. */
   originalPrice: number | null;
-  /** Texto de la promoción ("-10%", "2x1", "Pack"); `null` si no hay. */
-  promoLabel: string | null;
+  /** Promociones que muestra este precio; lista vacía si no hay. */
+  promotions: CatalogPromotion[];
 }
 
 export type CatalogPricingMode = 'FIXED_PRICE' | 'PER_WEIGHT';
@@ -34,8 +44,8 @@ export interface CatalogModifierOption {
   isDefault: boolean;
   /** Tope de unidades de esta opción (stepper); `null` = sin tope. */
   maxQuantity: number | null;
-  /** Texto de la promoción que esta opción activa (Pedilo la destaca); `null` si no activa ninguna. */
-  promoLabel: string | null;
+  /** Promociones que esta opción activa (Pedilo las destaca); lista vacía si no activa ninguna. */
+  promotions: CatalogPromotion[];
 }
 
 export interface CatalogModifierGroup {
@@ -211,6 +221,172 @@ export interface CatalogPagination {
 export interface CatalogPage<T> {
   items: T[];
   pagination: CatalogPagination;
+}
+
+// ── Forma `admin` (`scope=admin`) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Cada campo tiene un lector en el panel (auditoría en `openspec/changes/contrato-unico-productos/exploration.md`).
+
+/** Estado de un producto o de una unidad: reemplaza al par `isActive` + `deletedAt`. */
+export type AdminStatus = 'active' | 'inactive' | 'deleted';
+
+export type AdminProductType = 'SIMPLE' | 'CONFIGURABLE' | 'VARIANT_BASED' | 'COMBO';
+
+/** Dónde se vende: mostrador, tienda online o ambos. */
+export type AdminSalesChannel = 'POS' | 'WEB' | 'BOTH';
+
+/** Una fila del listado del ABM: un producto (`GET /api/catalog/products?scope=admin`). */
+export interface AdminProductListItem {
+  templateId: number;
+  type: AdminProductType;
+  name: string;
+  categoryId: number;
+  categoryName: string;
+  channel: AdminSalesChannel;
+  skuCount: number;
+  status: AdminStatus;
+}
+
+/** Una unidad vendible dentro del detalle de un producto. */
+export interface AdminSku {
+  id: number;
+  name: string;
+  /** Precio propio de la unidad; `null` si no tiene. */
+  price: number | null;
+  cost: number | null;
+  targetGrossMarginPct: number | null;
+  pricingMode: CatalogPricingMode;
+  saleUnitId: number | null;
+  inventoryMode: 'DIRECT' | 'RECIPE' | null;
+  recipeId: number | null;
+  /** Ítem de inventario vinculado y sus datos; todo `null` si no lleva inventario directo. */
+  inventoryItemId: number | null;
+  inventoryUnitId: number | null;
+  sku: string | null;
+  barcode: string | null;
+  stock: number | null;
+  minStock: number | null;
+  isActive: boolean;
+  /** Opciones que definen la variante (color, talle); vacía en productos sin variantes. */
+  options: Array<{ optionId: number; name: string; groupId: number }>;
+}
+
+/** Una opción de un grupo asignado a un producto, con los valores propios de ese producto. */
+export interface AdminModifierOption {
+  id: number;
+  name: string;
+  isActive: boolean;
+  isDefault: boolean;
+  priceExtra: number;
+  costExtra: number | null;
+  inheritMargin: boolean;
+  targetGrossMarginPct: number | null;
+  recipeId: number | null;
+}
+
+export interface AdminModifierGroup {
+  id: number;
+  name: string;
+  /** Tipo de producto al que aplica (`CONFIGURABLE`, `VARIANT_BASED`, `BOTH`); `null` si no se definió. */
+  applicableTo: string | null;
+  isRequired: boolean;
+  maxSelections: number;
+  includedFreeCount: number;
+  options: AdminModifierOption[];
+}
+
+/** Todo lo necesario para editar un producto: consulta de uno solo por `templateId`, `id`, `sku` o `barcode`. */
+export interface AdminProductDetail extends AdminProductListItem {
+  description: string | null;
+  imageUrl: string | null;
+  subcategoryId: number | null;
+  isDefaultExtra: boolean;
+  ivaAlicuotaId: number | null;
+  skus: AdminSku[];
+  modifierGroups: AdminModifierGroup[];
+}
+
+/** Una fila por unidad vendible (`scope=admin&view=units`): selectores de producto y actualización masiva de precios. */
+export interface AdminUnit {
+  id: number;
+  templateId: number;
+  name: string;
+  categoryId: number;
+  categoryName: string;
+  price: number | null;
+  cost: number | null;
+  targetGrossMarginPct: number | null;
+  inventoryItemId: number | null;
+  status: AdminStatus;
+}
+
+export interface AdminComboItem {
+  id: number;
+  /** Unidad vendible fija del combo. */
+  productId: number;
+  templateId: number | null;
+  name: string;
+  price: number | null;
+  quantity: number;
+  isMain: boolean;
+  slotOrder: number;
+  modifierGroupRules: Array<{ modifierGroupId: number; groupName: string; includedFreeCount: number }>;
+}
+
+export interface AdminComboOptionOverride extends CatalogComboOptionOverride {
+  id: number;
+  productTemplateId: number;
+}
+
+/** Combo para el ABM (`GET /api/catalog/combos?scope=admin` y su detalle): lo que muestra el listado y lo que guarda el formulario. */
+export interface AdminCombo {
+  /** Igual que en `CatalogCombo`: el id del combo (su plantilla). */
+  id: number;
+  name: string;
+  description: string | null;
+  imageUrl: string | null;
+  /** Precio del combo en la lista base. */
+  basePrice: number;
+  status: AdminStatus;
+  channel: AdminSalesChannel;
+  categoryId: number;
+  categoryName: string;
+  items: AdminComboItem[];
+  /** `name` es el título propio del hueco (`null` si no tiene): no se completa con el de la categoría, para no guardarlo al editar. */
+  categoryInclusions: CatalogComboInclusion[];
+  optionOverrides: AdminComboOptionOverride[];
+}
+
+/** Opción de la biblioteca de grupos de modificadores (`/api/modifier-groups`). El recargo no es de la opción: es de cada producto. */
+export interface AdminLibraryOption {
+  id: number;
+  groupId: number;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+  maxQuantity: number | null;
+  deletedAt: string | null;
+}
+
+/** Grupo de la biblioteca de modificadores (`GET /api/modifier-groups` → `{ items, pagination }`). */
+export interface AdminLibraryGroup {
+  id: number;
+  name: string;
+  applicableTo: string | null;
+  isRequired: boolean;
+  minSelections: number;
+  maxSelections: number;
+  sortOrder: number;
+  allowsQuantity: boolean;
+  isActive: boolean;
+  deletedAt: string | null;
+  options: AdminLibraryOption[];
+}
+
+/** Respuesta de subir o quitar la imagen de un producto (`/catalog/products/:templateId/image`). */
+export interface AdminProductImage {
+  templateId: number;
+  /** URL pública; `null` al quitarla. */
+  imageUrl: string | null;
 }
 
 /** Envoltura de toda respuesta exitosa. */

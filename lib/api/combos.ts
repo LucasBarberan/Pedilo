@@ -2,7 +2,7 @@
  * Lectura de combos de la tienda (change `contrato-unico-productos`, tareas 3.17 y 3.18).
  *
  * Todo sale de `GET /catalog/combos?scope=pos&channel=WEB` (listado) y `GET /catalog/combos/:id?scope=pos&channel=WEB` (detalle). El Backend ya
- * devuelve solo los combos activos y vendibles en la tienda, con el mismo triple de precio que un producto (`price`, `originalPrice`, `promoLabel`):
+ * devuelve solo los combos activos y vendibles en la tienda, con el mismo triple de precio que un producto (`price`, `originalPrice`, `promotions`):
  * acá no se normaliza ni se completa nada.
  */
 import { getClientApiBase, runtimeApiBase } from "@/lib/apiBase.client";

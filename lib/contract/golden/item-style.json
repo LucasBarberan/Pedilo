@@ -21,7 +21,7 @@
             "sizeName": "S",
             "price": 1200,
             "originalPrice": null,
-            "promoLabel": null
+            "promotions": []
           },
           {
             "id": 202,
@@ -33,7 +33,13 @@
             "sizeName": "M",
             "price": 1080,
             "originalPrice": 1200,
-            "promoLabel": "-10%"
+            "promotions": [
+              {
+                "id": 1,
+                "label": "-10%",
+                "type": "PERCENT_OFF"
+              }
+            ]
           },
           {
             "id": 203,
@@ -45,7 +51,7 @@
             "sizeName": "M",
             "price": 1300,
             "originalPrice": null,
-            "promoLabel": null
+            "promotions": []
           }
         ]
       }

@@ -1,19 +1,25 @@
 {
   "note": "sha256 de cada golden payload (contenido con saltos LF). Regenerar con: npx tsx scripts/verify-contract-manifest.ts --write",
   "files": {
+    "admin-combo.json": "a81b877012bb9db22e74d54bbb8ae87be62b7f6e8aa77228febb65aedc86d6a7",
+    "admin-detail.json": "14a5515b77a86ca8fdc921a04ad84365c745e7107d2c704c1652efe3d2fcf34e",
+    "admin-image.json": "5caf74ea85fc9f110eeee00e8845bd9f1c2f797c48351a609ca2e550d38ec0d0",
+    "admin-list.json": "6482f936946e8b4cddce3e34c2549c9ec4bcac5d26c38c03a1ce604b2c89ec30",
+    "admin-modifier-groups.json": "372c6d4db6838b7ee6f50c71412fbea841210ff50fba1a411901d96150fdd36b",
+    "admin-units.json": "b81a725c170a7a7cf86ccb95f705f8e5592c03c2ca963736503516da8b8f5a76",
     "categories.json": "9aebd7cc80ceec4327f887cce1293fb2b65bc3d30c40f70fa848d5ee5457b92a",
-    "combo-detail.json": "11341d1c59472f8b1d406c642d6ec1bf7bbcd62a99aab2556bd5dc4ba897b2d4",
-    "combos.json": "6264cf6b079d1b6a6e020c6655f4bbbd5fb69e6a69a1385acd923595340e513c",
+    "combo-detail.json": "ebaa34c1e808a7a61b21dde1eb0c7df18d1f44dac8fd9032e89c388957037c7a",
+    "combos.json": "0da26573d0745e17f5b615428072d8d81d10a9bafebf3a260e81b5d05fb62a71",
     "error-400.json": "453037cb61f977ff3999e73de676da6be83b291947200aa35f08a669fa77473b",
-    "item-simple-discount.json": "6a2d76a33cd737d3fb719c54335847b5d8f23cecbd00fcebc64ef8e9b30dc30a",
-    "item-simple-modifiers.json": "6fd59a73e5a7577dc3ae31deef6076cc4f7633265d1fc6793cb6038fb351e948",
-    "item-simple-open-price.json": "a23d943c9d0050ccd7b91689af93cf81baa9666486ec1967e8aed657c8882a8b",
-    "item-simple-weight.json": "52e50fb250949ccf9c0a672011ea9b60f52631a3f1ac9d619aaa5a5b0f1f7df1",
-    "item-simple.json": "8f32c2ac93db1b1f23995e18dc106567d0b7ad09ecc683f708b18f72c6ec5b48",
-    "item-style.json": "210d69c8273514496812712543e0eb4a8eb4e2784a2dec34fc8c2d8f8eefdfbd",
+    "item-simple-discount.json": "5d25d339439281d9a06c7840f2d5048665d91a2ba2d68bdd7ba681fda03840b8",
+    "item-simple-modifiers.json": "8a4641ebb8691d6659252f955e8af41a2af0e08f7950a3880a74c8337bfa37ed",
+    "item-simple-open-price.json": "bf26b407b685d279800272cdac9534c5e5be5b590331e36682897ddaf03c5044",
+    "item-simple-weight.json": "689b3555056311962df5747d68091507c07f5a4c52bcdca6d9ee0e3355d81271",
+    "item-simple.json": "4cff765c0e681f187fe5f635276108114ecaf0fe1f03029af33b8892af1344df",
+    "item-style.json": "79b7d5e5dbb7e8661da6e0a0b2cec964de72cb475421d14e6f96e1ae78489d64",
     "page-empty.json": "c8eb19f164092905ef1016f2ad0fe2cd5199781aed5afdcf6a4f218845ec0d2d"
   },
   "types": {
-    "catalog.contract.ts": "28418f94e45ebec1158cea9e5ef68ceb6fb62656255aedd787ab736e22218739"
+    "catalog.contract.ts": "b5169df1e5d09ad2ac629679225f4ffbba4ad1537b0c4fad586601b86852b820"
   }
 }

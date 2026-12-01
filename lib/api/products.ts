@@ -3,7 +3,7 @@
  *
  * Todo sale de UN endpoint: `GET /catalog/products?scope=pos&channel=WEB`. Lo que devuelve es el contrato (`lib/contract/catalog.contract.ts`, copia
  * verificada del Backend) y se usa tal cual: sin normalizadores. `price` es el precio final (con lista y promoción), `originalPrice` el tachado y
- * `promoLabel` el texto; los modificadores traen `priceExtra`, `includedFreeCount` por grupo y `promoLabel` por opción.
+ * `promotions` las etiquetas; los modificadores traen `priceExtra`, `includedFreeCount` por grupo y `promotions` por opción.
  * Una consulta sin resultados devuelve lista vacía; un error de red o del servidor también (la tienda muestra "sin productos").
  */
 import { getClientApiBase, runtimeApiBase } from "@/lib/apiBase.client";

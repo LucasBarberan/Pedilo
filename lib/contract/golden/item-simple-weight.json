@@ -12,7 +12,7 @@
         "subcategoryId": 20,
         "price": 3200,
         "originalPrice": null,
-        "promoLabel": null,
+        "promotions": [],
         "stock": 12.5,
         "sku": "PESO-001",
         "barcode": null,

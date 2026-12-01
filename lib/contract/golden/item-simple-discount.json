@@ -12,7 +12,13 @@
         "subcategoryId": 20,
         "price": 1800,
         "originalPrice": 2000,
-        "promoLabel": "-10%",
+        "promotions": [
+          {
+            "id": 1,
+            "label": "-10%",
+            "type": "PERCENT_OFF"
+          }
+        ],
         "stock": null,
         "sku": null,
         "barcode": null,

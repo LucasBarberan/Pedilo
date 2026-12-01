@@ -1,0 +1,60 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": 301,
+      "name": "Combo 1",
+      "description": null,
+      "imageUrl": null,
+      "basePrice": 5000,
+      "status": "active",
+      "channel": "BOTH",
+      "categoryId": 12,
+      "categoryName": "Categoría 3",
+      "items": [
+        {
+          "id": 1,
+          "productId": 105,
+          "templateId": 40,
+          "name": "Producto configurable",
+          "price": 1500,
+          "quantity": 1,
+          "isMain": true,
+          "slotOrder": 0,
+          "modifierGroupRules": [
+            {
+              "modifierGroupId": 2,
+              "groupName": "Extras",
+              "includedFreeCount": 1
+            }
+          ]
+        }
+      ],
+      "categoryInclusions": [
+        {
+          "id": 2,
+          "name": null,
+          "categoryId": 11,
+          "subcategoryId": null,
+          "minChoices": 1,
+          "maxChoices": 1,
+          "pricingMode": "PERCENT_DISCOUNT",
+          "percentOff": 15,
+          "amountOff": null,
+          "fixedPrice": null,
+          "priceCap": null,
+          "surchargeIfAboveCap": false
+        }
+      ],
+      "optionOverrides": [
+        {
+          "id": 4,
+          "productTemplateId": 301,
+          "modifierOptionId": 12,
+          "isEnabled": true,
+          "extraOverride": 0
+        }
+      ]
+    }
+  ]
+}

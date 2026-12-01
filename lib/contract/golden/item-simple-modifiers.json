@@ -12,7 +12,7 @@
         "subcategoryId": 20,
         "price": 1500,
         "originalPrice": null,
-        "promoLabel": null,
+        "promotions": [],
         "stock": null,
         "sku": null,
         "barcode": null,
@@ -38,7 +38,7 @@
                 "priceExtra": 0,
                 "isDefault": true,
                 "maxQuantity": null,
-                "promoLabel": null
+                "promotions": []
               },
               {
                 "id": 12,
@@ -46,7 +46,7 @@
                 "priceExtra": 500,
                 "isDefault": false,
                 "maxQuantity": null,
-                "promoLabel": null
+                "promotions": []
               }
             ]
           },
@@ -65,7 +65,13 @@
                 "priceExtra": 200,
                 "isDefault": false,
                 "maxQuantity": 2,
-                "promoLabel": "2x1"
+                "promotions": [
+                  {
+                    "id": 2,
+                    "label": "2x1",
+                    "type": "NTH_FREE"
+                  }
+                ]
               }
             ]
           }

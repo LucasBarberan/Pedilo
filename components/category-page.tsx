@@ -181,10 +181,14 @@ export default function CategoryPageClient({
                           className="object-cover"
                           unoptimized
                         />
-                        {p.promoLabel && (
-                          <span data-testid="promo-badge" className="absolute bottom-1.5 left-1.5 text-[10px] font-bold bg-green-500 text-white rounded-full px-2 py-0.5 leading-none shadow">
-                            {p.promoLabel}
-                          </span>
+                        {p.promotions.length > 0 && (
+                          <div className="absolute bottom-1.5 left-1.5 flex flex-col items-start gap-1">
+                            {p.promotions.map((promotion) => (
+                              <span key={promotion.id} data-testid="promo-badge" className="text-[10px] font-bold bg-green-500 text-white rounded-full px-2 py-0.5 leading-none shadow">
+                                {promotion.label}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
 

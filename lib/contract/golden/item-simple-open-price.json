@@ -12,7 +12,7 @@
         "subcategoryId": 20,
         "price": 0,
         "originalPrice": null,
-        "promoLabel": null,
+        "promotions": [],
         "stock": null,
         "sku": null,
         "barcode": null,

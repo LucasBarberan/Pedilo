@@ -10,7 +10,13 @@
       "subcategoryId": null,
       "price": 4500,
       "originalPrice": 5000,
-      "promoLabel": "-10%",
+      "promotions": [
+        {
+          "id": 1,
+          "label": "-10%",
+          "type": "PERCENT_OFF"
+        }
+      ],
       "items": [
         {
           "id": 1,

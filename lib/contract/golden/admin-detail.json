@@ -1,0 +1,78 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "templateId": 30,
+        "type": "VARIANT_BASED",
+        "name": "Producto 2",
+        "categoryId": 10,
+        "categoryName": "Categoría 1",
+        "channel": "BOTH",
+        "skuCount": 1,
+        "status": "active",
+        "description": "Descripción del producto",
+        "imageUrl": null,
+        "subcategoryId": 20,
+        "isDefaultExtra": false,
+        "ivaAlicuotaId": 5,
+        "skus": [
+          {
+            "id": 201,
+            "name": "Producto 2 Azul S",
+            "price": 1200,
+            "cost": 600,
+            "targetGrossMarginPct": 50,
+            "pricingMode": "FIXED_PRICE",
+            "saleUnitId": null,
+            "inventoryMode": "DIRECT",
+            "recipeId": null,
+            "inventoryItemId": 7,
+            "inventoryUnitId": 1,
+            "sku": "PROD-002-AZ-S",
+            "barcode": "7790000000201",
+            "stock": 5,
+            "minStock": 2,
+            "isActive": true,
+            "options": [
+              {
+                "optionId": 31,
+                "name": "Azul",
+                "groupId": 3
+              }
+            ]
+          }
+        ],
+        "modifierGroups": [
+          {
+            "id": 3,
+            "name": "Color",
+            "applicableTo": "VARIANT_BASED",
+            "isRequired": true,
+            "maxSelections": 1,
+            "includedFreeCount": 0,
+            "options": [
+              {
+                "id": 31,
+                "name": "Azul",
+                "isActive": true,
+                "isDefault": false,
+                "priceExtra": 0,
+                "costExtra": null,
+                "inheritMargin": false,
+                "targetGrossMarginPct": null,
+                "recipeId": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}

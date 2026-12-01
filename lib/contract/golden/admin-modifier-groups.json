@@ -1,0 +1,36 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": 3,
+        "name": "Color",
+        "applicableTo": "VARIANT_BASED",
+        "isRequired": true,
+        "minSelections": 1,
+        "maxSelections": 1,
+        "sortOrder": 0,
+        "allowsQuantity": false,
+        "isActive": true,
+        "deletedAt": null,
+        "options": [
+          {
+            "id": 31,
+            "groupId": 3,
+            "name": "Azul",
+            "isActive": true,
+            "sortOrder": 0,
+            "maxQuantity": null,
+            "deletedAt": null
+          }
+        ]
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 1,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}

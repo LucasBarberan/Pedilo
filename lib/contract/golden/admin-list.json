@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "templateId": 30,
+        "type": "VARIANT_BASED",
+        "name": "Producto 2",
+        "categoryId": 10,
+        "categoryName": "Categoría 1",
+        "channel": "BOTH",
+        "skuCount": 1,
+        "status": "active"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}
