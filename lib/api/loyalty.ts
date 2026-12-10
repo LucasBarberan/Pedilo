@@ -44,7 +44,8 @@ export async function fetchLoyaltyEnabled(): Promise<boolean> {
     try {
       if (!api()) return false;
       const res = await fetch(`${api()}/loyalty/enabled`, { cache: "no-store" });
-      const enabled = res.ok;
+      // Módulo prendido pero programa pausado (activo: false): tampoco se muestra nada de puntos.
+      const enabled = res.ok && (await res.json()).data?.activo !== false;
       _enabledCache = enabled;
       return enabled;
     } catch {
